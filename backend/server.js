@@ -64,9 +64,14 @@ app.use(securityMiddleware);
 // =====================================================
 
 
+
 const allowedOrigins = [
     "http://localhost:5173",
-    "https://his-atlas-booking-frequent.trycloudflare.com"
+    "https://his-atlas-booking-frequent.trycloudflare.com",
+    ...(process.env.FRONTEND_URL || "")
+        .split(",")
+        .map(origin => origin.trim())
+        .filter(Boolean)
 ];
 
 app.use(
@@ -81,6 +86,7 @@ app.use(
         credentials: true
     })
 );
+
 
 
 // =====================================================
