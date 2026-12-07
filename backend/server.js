@@ -65,9 +65,12 @@ app.use(securityMiddleware);
 
 
 
+
 const allowedOrigins = [
-    "http://localhost:5173",
-    "https://his-atlas-booking-frequent.trycloudflare.com",
+    ...(process.env.NODE_ENV !== "production"
+        ? ["http://localhost:5173"]
+        : []),
+
     ...(process.env.FRONTEND_URL || "")
         .split(",")
         .map(origin => origin.trim())
@@ -86,6 +89,7 @@ app.use(
         credentials: true
     })
 );
+
 
 
 
