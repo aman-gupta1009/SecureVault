@@ -4,8 +4,13 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
+  envDir: '..',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
+    host: '0.0.0.0',
+  allowedHosts: [
+  'his-atlas-booking-frequent.trycloudflare.com'
+],
   },
 })

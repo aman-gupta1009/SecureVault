@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import "./DevicesSessions.css";
 import SecureVaultDialog from "../components/SecureVaultDialog.jsx";
 
-const API_BASE = "http://localhost:4000/api";
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
 
 function getBrowserName(userAgent = "") {
   const ua = userAgent.toLowerCase();

@@ -563,3 +563,23 @@
     display: none;
   }
 }
+
+.sharing-activity-button {
+  padding: 8px 12px;
+  margin-right: 6px;
+  border: 1px solid var(--border-color, #64748b);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sharing-activity-button:hover {
+  opacity: 0.8;
+}
+
+.sharing-activity-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

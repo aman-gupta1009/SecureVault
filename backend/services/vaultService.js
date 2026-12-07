@@ -1,3 +1,4 @@
+
 const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
@@ -23,6 +24,24 @@ const ENCRYPTED_STORAGE_PATH = path.resolve(
 const STORED_NAME_PATTERN =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.vault$/i;
 
+const REMOTE_PATH_PREFIX = "tigris://vault/";
+
+function getStorageBackend() {
+    const backend = (
+        process.env.STORAGE_BACKEND || "local"
+    ).toLowerCase();
+
+    if (!["local", "tigris"].includes(backend)) {
+        throw new Error("INVALID_STORAGE_BACKEND");
+    }
+
+    return backend;
+}
+
+function getRemoteStorage() {
+    return require("./storageService");
+}
+
 async function ensureStorageDirectory() {
     await fs.mkdir(ENCRYPTED_STORAGE_PATH, {
         recursive: true
@@ -40,8 +59,28 @@ function calculateFileHash(buffer) {
         .digest("hex");
 }
 
+function getRemoteObjectKey(file) {
+    if (
+        !file ||
+        typeof file.stored_name !== "string" ||
+        !STORED_NAME_PATTERN.test(file.stored_name) ||
+        file.storage_path !== `${REMOTE_PATH_PREFIX}${file.stored_name}`
+    ) {
+        throw new Error("INVALID_STORAGE_PATH");
+    }
+
+    return `vault/${file.stored_name}`;
+}
+
+function isRemoteFile(file) {
+    return (
+        typeof file?.storage_path === "string" &&
+        file.storage_path.startsWith("tigris://")
+    );
+}
+
 /**
- * Resolve only the expected file inside encrypted storage.
+ * Resolve only the expected file inside encrypted local storage.
  * Reject database paths that point anywhere else.
  */
 async function resolveStoredFilePath(file, options = {}) {
@@ -51,16 +90,25 @@ async function resolveStoredFilePath(file, options = {}) {
         !file ||
         typeof file.stored_name !== "string" ||
         !STORED_NAME_PATTERN.test(file.stored_name) ||
-        typeof file.storage_path !== "string"
+        typeof file.storage_path !== "string" ||
+        isRemoteFile(file)
     ) {
         throw new Error("INVALID_STORAGE_PATH");
     }
 
-    const rootPath = await fs.realpath(ENCRYPTED_STORAGE_PATH);
-    const expectedPath = path.resolve(rootPath, file.stored_name);
-    const databasePath = path.resolve(file.storage_path);
+    const rootPath = await fs.realpath(
+        ENCRYPTED_STORAGE_PATH
+    );
 
-    // The database path must exactly match the expected stored filename.
+    const expectedPath = path.resolve(
+        rootPath,
+        file.stored_name
+    );
+
+    const databasePath = path.resolve(
+        file.storage_path
+    );
+
     if (
         path.relative(rootPath, expectedPath).startsWith("..") ||
         path.isAbsolute(path.relative(rootPath, expectedPath)) ||
@@ -85,7 +133,10 @@ async function resolveStoredFilePath(file, options = {}) {
         throw error;
     }
 
-    const relativeActualPath = path.relative(rootPath, actualPath);
+    const relativeActualPath = path.relative(
+        rootPath,
+        actualPath
+    );
 
     if (
         relativeActualPath === "" ||
@@ -104,6 +155,32 @@ async function resolveStoredFilePath(file, options = {}) {
     return actualPath;
 }
 
+/**
+ * Read encrypted ciphertext from either local storage or Tigris.
+ * No plaintext is uploaded to remote storage.
+ */
+async function readEncryptedFile(file) {
+    if (isRemoteFile(file)) {
+        const objectKey = getRemoteObjectKey(file);
+
+        const encryptedData = await getRemoteStorage()
+            .downloadObject(objectKey);
+
+        if (!Buffer.isBuffer(encryptedData)) {
+            throw new Error("INVALID_REMOTE_FILE_DATA");
+        }
+
+        return encryptedData;
+    }
+
+    const safePath = await resolveStoredFilePath(file);
+
+    return fs.readFile(safePath);
+}
+
+/**
+ * Save an encrypted file using the configured storage backend.
+ */
 async function saveEncryptedFile(userId, file) {
     if (
         !file ||
@@ -113,22 +190,31 @@ async function saveEncryptedFile(userId, file) {
         throw new Error("FILE_DATA_REQUIRED");
     }
 
-    await ensureStorageDirectory();
+    const backend = getStorageBackend();
 
     const fileHash = calculateFileHash(file.buffer);
     const storedName = `${crypto.randomUUID()}.vault`;
-    const storagePath = path.join(
+
+    const localStoragePath = path.join(
         ENCRYPTED_STORAGE_PATH,
         storedName
     );
 
+    const remoteObjectKey = `vault/${storedName}`;
+
+    const storagePath = backend === "tigris"
+        ? `${REMOTE_PATH_PREFIX}${storedName}`
+        : localStoragePath;
+
     const keyVersion = getActiveKeyVersion();
     const fileKey = generateFileKey();
 
-    let encryptedFileWritten = false;
+    let storageWritten = false;
+
+    let encryptedFile;
 
     try {
-        const encryptedFile = encryptData(
+        encryptedFile = encryptData(
             file.buffer,
             fileKey
         );
@@ -138,13 +224,41 @@ async function saveEncryptedFile(userId, file) {
             keyVersion
         );
 
-        await fs.writeFile(
-            storagePath,
-            encryptedFile.encrypted,
-            { flag: "wx", mode: 0o600 }
-        );
+        if (backend === "tigris") {
+            await getRemoteStorage().uploadObject(
+                remoteObjectKey,
+                encryptedFile.encrypted,
+                "application/octet-stream"
+            );
 
-        encryptedFileWritten = true;
+            storageWritten = true;
+
+            // Verify remote object size before registering its path.
+            const remoteMetadata = await getRemoteStorage()
+                .getObjectMetadata(remoteObjectKey);
+
+            if (
+                Number(remoteMetadata.size) !==
+                encryptedFile.encrypted.length
+            ) {
+                throw new Error(
+                    "REMOTE_FILE_SIZE_VERIFICATION_FAILED"
+                );
+            }
+        } else {
+            await ensureStorageDirectory();
+
+            await fs.writeFile(
+                localStoragePath,
+                encryptedFile.encrypted,
+                {
+                    flag: "wx",
+                    mode: 0o600
+                }
+            );
+
+            storageWritten = true;
+        }
 
         const encryptedDEKJSON = JSON.stringify({
             encrypted: encryptedDEK.encrypted.toString("base64"),
@@ -197,20 +311,36 @@ async function saveEncryptedFile(userId, file) {
             fileHash
         };
     } catch (error) {
-        if (encryptedFileWritten) {
+        if (storageWritten) {
             try {
-                await fs.unlink(storagePath);
+                if (backend === "tigris") {
+                    await getRemoteStorage().deleteObject(
+                        remoteObjectKey
+                    );
+                } else {
+                    await fs.unlink(localStoragePath);
+                }
             } catch (cleanupError) {
                 console.error(
                     "Encrypted-file cleanup failed:",
-                    cleanupError.message
+                    {
+                        storedName,
+                        backend,
+                        error: cleanupError.message
+                    }
                 );
+
+                error.cleanupRequired = true;
             }
         }
 
         throw error;
     } finally {
         fileKey.fill(0);
+
+        if (encryptedFile?.encrypted) {
+            encryptedFile.encrypted.fill(0);
+        }
     }
 }
 
@@ -274,8 +404,7 @@ async function readDecryptedFile(userId, fileId) {
         throw new Error("FILE_NOT_FOUND");
     }
 
-    const safePath = await resolveStoredFilePath(file);
-    const encryptedFile = await fs.readFile(safePath);
+    const encryptedFile = await readEncryptedFile(file);
 
     let encryptedDEK;
 
@@ -285,6 +414,7 @@ async function readDecryptedFile(userId, fileId) {
                 ? JSON.parse(file.encrypted_dek)
                 : file.encrypted_dek;
     } catch {
+        encryptedFile.fill(0);
         throw new Error("INVALID_ENCRYPTED_FILE_KEY");
     }
 
@@ -294,19 +424,10 @@ async function readDecryptedFile(userId, fileId) {
         typeof encryptedDEK.iv !== "string" ||
         typeof encryptedDEK.authTag !== "string"
     ) {
+        encryptedFile.fill(0);
         throw new Error("INVALID_ENCRYPTED_FILE_KEY");
     }
 
-        if (
-        !encryptedDEK ||
-        typeof encryptedDEK.encrypted !== "string" ||
-        typeof encryptedDEK.iv !== "string" ||
-        typeof encryptedDEK.authTag !== "string"
-    ) {
-        throw new Error("INVALID_ENCRYPTED_FILE_KEY");
-    }
-
-    // Validate canonical Base64 before decoding the encrypted DEK.
     const encryptedValue = encryptedDEK.encrypted;
 
     if (
@@ -316,6 +437,7 @@ async function readDecryptedFile(userId, fileId) {
             encryptedValue
         )
     ) {
+        encryptedFile.fill(0);
         throw new Error("INVALID_ENCRYPTED_FILE_KEY");
     }
 
@@ -329,6 +451,7 @@ async function readDecryptedFile(userId, fileId) {
         encryptedKey.toString("base64") !== encryptedValue
     ) {
         encryptedKey.fill(0);
+        encryptedFile.fill(0);
         throw new Error("INVALID_ENCRYPTED_FILE_KEY");
     }
 
@@ -350,18 +473,41 @@ async function readDecryptedFile(userId, fileId) {
         );
 
         if (file.file_hash) {
-            const calculatedHash = calculateFileHash(decryptedFile);
-            const storedHash = String(file.file_hash).toLowerCase();
+            const calculatedHash = calculateFileHash(
+                decryptedFile
+            );
+
+            const storedHash = String(
+                file.file_hash
+            ).toLowerCase();
 
             if (!/^[a-f0-9]{64}$/.test(storedHash)) {
-                throw new Error("FILE_INTEGRITY_CHECK_FAILED");
+                decryptedFile.fill(0);
+                throw new Error(
+                    "FILE_INTEGRITY_CHECK_FAILED"
+                );
             }
 
-            const calculatedBuffer = Buffer.from(calculatedHash, "hex");
-            const storedBuffer = Buffer.from(storedHash, "hex");
+            const calculatedBuffer = Buffer.from(
+                calculatedHash,
+                "hex"
+            );
 
-            if (!crypto.timingSafeEqual(calculatedBuffer, storedBuffer)) {
-                throw new Error("FILE_INTEGRITY_CHECK_FAILED");
+            const storedBuffer = Buffer.from(
+                storedHash,
+                "hex"
+            );
+
+            if (
+                !crypto.timingSafeEqual(
+                    calculatedBuffer,
+                    storedBuffer
+                )
+            ) {
+                decryptedFile.fill(0);
+                throw new Error(
+                    "FILE_INTEGRITY_CHECK_FAILED"
+                );
             }
         }
 
@@ -375,6 +521,7 @@ async function readDecryptedFile(userId, fileId) {
         }
 
         encryptedKey.fill(0);
+        encryptedFile.fill(0);
     }
 }
 
@@ -385,13 +532,20 @@ async function deleteUserFile(userId, fileId) {
         throw new Error("FILE_NOT_FOUND");
     }
 
-    // Validate the path before modifying either storage or the database.
-    const safePath = await resolveStoredFilePath(file, {
-        allowMissing: true
-    });
+    const remote = isRemoteFile(file);
 
-    // Remove the metadata first. This also lets database foreign-key
-    // rules handle related records consistently.
+    let safePath = null;
+    let remoteObjectKey = null;
+
+    if (remote) {
+        remoteObjectKey = getRemoteObjectKey(file);
+    } else {
+        safePath = await resolveStoredFilePath(
+            file,
+            { allowMissing: true }
+        );
+    }
+
     const [result] = await pool.execute(
         `
         DELETE FROM vault_files
@@ -405,19 +559,31 @@ async function deleteUserFile(userId, fileId) {
         throw new Error("FILE_NOT_FOUND");
     }
 
-    // A failed unlink leaves an orphaned encrypted file, not a database
-    // record that points to a file that has already been removed.
     try {
-        await fs.unlink(safePath);
-    } catch (error) {
-        if (error.code !== "ENOENT") {
-            console.error(
-                "Encrypted-file deletion failed:",
-                error.message
+        if (remote) {
+            await getRemoteStorage().deleteObject(
+                remoteObjectKey
             );
-
-            throw new Error("ENCRYPTED_FILE_CLEANUP_FAILED");
+        } else {
+            await fs.unlink(safePath);
         }
+    } catch (error) {
+        if (!remote && error.code === "ENOENT") {
+            return true;
+        }
+
+        console.error(
+            "Encrypted-file deletion failed:",
+            {
+                fileId,
+                remote,
+                error: error.message
+            }
+        );
+
+        throw new Error(
+            "ENCRYPTED_FILE_CLEANUP_FAILED"
+        );
     }
 
     return true;

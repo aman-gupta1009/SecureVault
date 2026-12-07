@@ -1424,7 +1424,7 @@ if (watermarkEnabled) {
             "no-referrer"
         );
 
-        return res.status(200).send(result.data);
+       return res.status(200).send(responseData);
 
     } catch (error) {
         if (

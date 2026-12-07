@@ -59,6 +59,13 @@ export default function SecureSharing() {
   const [filter, setFilter] = useState("ALL");
   const [revokingId, setRevokingId] = useState(null);
 
+  const [selectedActivityShare, setSelectedActivityShare] = useState(null);
+const [activityEvents, setActivityEvents] = useState([]);
+const [activityPagination, setActivityPagination] = useState(null);
+const [activityLoading, setActivityLoading] = useState(false);
+const [activityError, setActivityError] = useState("");
+const [activityFilter, setActivityFilter] = useState("");
+
   const loadData = useCallback(async () => {
     setLoading(true);
 
@@ -228,6 +235,38 @@ export default function SecureSharing() {
       setRevokingId(null);
     }
   }
+
+  async function loadShareActivity(shareId, page = 1, eventType = activityFilter) {
+  setActivityLoading(true);
+    setSelectedActivityShare(shareId);
+
+  setActivityError("");
+
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "20",
+    });
+
+    if (eventType) {
+      params.set("eventType", eventType);
+    }
+
+    const result = await request(
+      `/shares/${shareId}/activity?${params.toString()}`
+    );
+
+    setActivityEvents(result.data?.events || []);
+    setActivityPagination(result.data?.pagination || null);
+
+  } catch (error) {
+    setActivityError(error.message || "Unable to load share activity.");
+    setActivityEvents([]);
+    setActivityPagination(null);
+  } finally {
+    setActivityLoading(false);
+  }
+}
 
   const activeShares = shares.filter(
     (share) => share.status === "ACTIVE"
@@ -629,7 +668,7 @@ export default function SecureSharing() {
                   <th>Expiry</th>
                   <th>Downloads</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  <th>Activity / Action</th>
                 </tr>
               </thead>
 
@@ -675,21 +714,32 @@ export default function SecureSharing() {
                         )}
                       </span>
                     </td>
+                        <td>
+  <button
+    type="button"
+    className="sharing-activity-button"
+    onClick={() => {
+      setActivityFilter("");
+      loadShareActivity(share.shareId, 1, "");
+    }}
+    disabled={activityLoading}
+  >
+    Activity
+  </button>
 
-                    <td>
-                      {share.status !== "REVOKED" && (
-                        <button
-                          type="button"
-                          className="sharing-revoke-button"
-                          disabled={revokingId === share.shareId}
-                          onClick={() => handleRevoke(share.shareId)}
-                        >
-                          {revokingId === share.shareId
-                            ? "Revoking…"
-                            : "Revoke"}
-                        </button>
-                      )}
-                    </td>
+  {share.status !== "REVOKED" && (
+    <button
+      type="button"
+      className="sharing-revoke-button"
+      disabled={revokingId === share.shareId}
+      onClick={() => handleRevoke(share.shareId)}
+    >
+      {revokingId === share.shareId
+        ? "Revoking…"
+        : "Revoke"}
+    </button>
+  )}
+</td>
                   </tr>
                 ))}
               </tbody>
@@ -697,6 +747,126 @@ export default function SecureSharing() {
           </div>
         )}
       </section>
+
+      {selectedActivityShare !== null && (
+  <section className="sharing-panel shares-table-panel">
+    <div className="sharing-panel-heading">
+      <div>
+        <span className="sharing-eyebrow">SHARE MONITORING</span>
+        <h2>Activity History</h2>
+        <p>Share ID: {selectedActivityShare}</p>
+      </div>
+
+      <button
+        type="button"
+        className="sharing-refresh-button"
+        onClick={() => setSelectedActivityShare(null)}
+      >
+        Close
+      </button>
+    </div>
+
+    <div className="sharing-table-controls">
+      <select
+        value={activityFilter}
+        onChange={(event) => {
+          const value = event.target.value;
+          setActivityFilter(value);
+          loadShareActivity(selectedActivityShare, 1, value);
+        }}
+      >
+        <option value="">All events</option>
+        <option value="OPENED">Opened</option>
+        <option value="VIEWED">Viewed</option>
+        <option value="DOWNLOADED">Downloaded</option>
+      </select>
+
+      <button
+        type="button"
+        className="sharing-refresh-button"
+        disabled={activityLoading}
+        onClick={() =>
+          loadShareActivity(
+            selectedActivityShare,
+            activityPagination?.page || 1
+          )
+        }
+      >
+        Refresh
+      </button>
+    </div>
+
+    {activityLoading ? (
+      <div className="sharing-empty">Loading activity...</div>
+    ) : activityError ? (
+      <div className="sharing-notice error">{activityError}</div>
+    ) : activityEvents.length === 0 ? (
+      <div className="sharing-empty">No activity recorded yet.</div>
+    ) : (
+      <div className="sharing-table-scroll">
+        <table className="sharing-table">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Recipient</th>
+              <th>Date & Time</th>
+              <th>IP Address</th>
+              <th>Browser / Device</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {activityEvents.map((event) => (
+              <tr key={event.eventId}>
+                <td>{event.eventType}</td>
+                <td>{event.recipientEmail || "—"}</td>
+                <td>{formatDate(event.createdAt)}</td>
+                <td>{event.ipAddress || "—"}</td>
+                <td>{event.userAgent || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    {activityPagination && activityPagination.totalPages > 1 && (
+      <div className="sharing-table-controls">
+        <button
+          type="button"
+          className="sharing-refresh-button"
+          disabled={!activityPagination.hasPreviousPage || activityLoading}
+          onClick={() =>
+            loadShareActivity(
+              selectedActivityShare,
+              activityPagination.page - 1
+            )
+          }
+        >
+          Previous
+        </button>
+
+        <span>
+          Page {activityPagination.page} of {activityPagination.totalPages}
+        </span>
+
+        <button
+          type="button"
+          className="sharing-refresh-button"
+          disabled={!activityPagination.hasNextPage || activityLoading}
+          onClick={() =>
+            loadShareActivity(
+              selectedActivityShare,
+              activityPagination.page + 1
+            )
+          }
+        >
+          Next
+        </button>
+      </div>
+    )}
+  </section>
+)}
     </main>
   );
 }

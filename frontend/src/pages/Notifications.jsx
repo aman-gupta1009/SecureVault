@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "./Notifications.css";
 
-const API_BASE = "http://localhost:4000/api";
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
 const PAGE_SIZE = 20;
 
 async function apiRequest(path, options = {}) {
