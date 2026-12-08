@@ -1,16 +1,5 @@
 
-const nodemailer = require("nodemailer");
-const mailConfig = require("../config/mail");
-
-const transporter = nodemailer.createTransport({
-    host: mailConfig.host,
-    port: mailConfig.port,
-    secure: mailConfig.port === 465,
-    auth: {
-        user: mailConfig.user,
-        pass: mailConfig.password
-    }
-});
+const { sendEmail } = require("./brevoEmailService");
 
 // Escape dynamic HTML content.
 function escapeHTML(value) {
@@ -272,13 +261,12 @@ Privacy. Security. Control.
         content
     });
 
-    return transporter.sendMail({
-        from: mailConfig.from,
-        to: email,
-        subject: content.subject,
-        text,
-        html
-    });
+    return sendEmail({
+    to: email,
+    subject: content.subject,
+    text,
+    html
+});
 }
 
 /*
@@ -421,13 +409,12 @@ Privacy. Security. Control.
         shareUrl
     });
 
-    return transporter.sendMail({
-        from: mailConfig.from,
-        to: email,
-        subject: "A secure file has been shared with you | SecureVault",
-        text,
-        html
-    });
+   return sendEmail({
+    to: email,
+    subject: "A secure file has been shared with you | SecureVault",
+    text,
+    html
+});
 }
 
 module.exports = {

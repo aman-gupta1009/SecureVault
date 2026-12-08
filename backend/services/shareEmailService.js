@@ -1,16 +1,5 @@
 
-const nodemailer = require("nodemailer");
-const mailConfig = require("../config/mail");
-
-const transporter = nodemailer.createTransport({
-    host: mailConfig.host,
-    port: mailConfig.port,
-    secure: mailConfig.port === 465,
-    auth: {
-        user: mailConfig.user,
-        pass: mailConfig.password
-    }
-});
+const { sendEmail } = require("./brevoEmailService");
 
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => {
@@ -120,15 +109,13 @@ If you did not request access to a shared file, ignore this email.
 </body>
 </html>`;
 
-    return transporter.sendMail({
-        from: mailConfig.from,
-        to: email,
-        subject: "Verify access to a shared file | SecureVault",
-        text,
-        html
-    });
+   return sendEmail({
+    to: email,
+    subject: "Verify access to a shared file | SecureVault",
+    text,
+    html
+});
 }
-
 async function sendShareInvitationEmail(
     email,
     {
@@ -278,13 +265,12 @@ If you were not expecting this invitation, you can ignore this email.
 </body>
 </html>`;
 
-    return transporter.sendMail({
-        from: mailConfig.from,
-        to: email,
-        subject: "You have received a secure file | SecureVault",
-        text,
-        html
-    });
+    return sendEmail({
+    to: email,
+    subject: "You have received a secure file | SecureVault",
+    text,
+    html
+});
 }
 
 module.exports = {
