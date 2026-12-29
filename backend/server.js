@@ -51,7 +51,6 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
     throw new Error("Invalid PORT configuration");
 }
 
-app.set("trust proxy", 1);
 
 // =====================================================
 // SECURITY
