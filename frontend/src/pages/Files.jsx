@@ -96,7 +96,7 @@ function getFileCategory(file) {
 
 function formatBytes(bytes = 0) {
   const value = Number(bytes);
-  if (!Number.isFinite(value) || value < 0) return "â€”";
+  if (!Number.isFinite(value) || value < 0) return "-";
   if (value === 0) return "0 B";
 
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -141,10 +141,10 @@ function getMimeTypeFromName(fileName = "") {
 }
 
 function formatDate(value) {
-  if (!value) return "â€”";
+  if (!value) return "-";
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "â€”";
+  if (Number.isNaN(date.getTime())) return "-";
 
   return date.toLocaleString(undefined, {
     year: "numeric",
@@ -1498,7 +1498,7 @@ async function hideSelectedFiles() {
           <div className="sv-stat-label">Files in vault</div>
 
           <div className="sv-stat-value">
-            {vaultCount === null ? "â€¦" : vaultCount}
+            {vaultCount === null ? "..." : vaultCount}
           </div>
 
           <div className="sv-stat-foot">
@@ -1524,7 +1524,7 @@ async function hideSelectedFiles() {
             className="sv-stat-value"
             style={{ fontSize: 20 }}
           >
-            {loading ? "Connectingâ€¦" : "Backend linked"}
+            {loading ? "Connecting..." : "Backend linked"}
           </div>
 
           <div className="sv-stat-foot">
@@ -1555,12 +1555,12 @@ async function hideSelectedFiles() {
               marginBottom: 10,
             }}
           >
-            ðŸ”
+            SV
           </div>
 
           <div style={{ fontSize: 14, fontWeight: 750 }}>
             {folderLoading
-  ? "Opening file pickerâ€¦"
+  ? "Opening file picker..."
   : "Select files from your computer"}
           </div>
 
@@ -1581,7 +1581,7 @@ async function hideSelectedFiles() {
             disabled={uploading || folderLoading}
             onClick={selectSourceFolder}
           >
-           {folderLoading ? "Please waitâ€¦" : "ðŸ“„ Choose Files"}
+           {folderLoading ? "Please wait..." : "Choose Files"}
           </button>
 
           {sourceFolderName && (
@@ -1691,15 +1691,15 @@ async function hideSelectedFiles() {
                 onClick={hideSelectedFiles}
               >
                 {uploading
-                  ? "Encrypting and moving filesâ€¦"
-                  : `ðŸ”’ Hide ${selectedLocalNames.length} selected file(s)`}
+                  ? "Encrypting and moving files..."
+                  : `Hide ${selectedLocalNames.length} selected file(s)`}
               </button>
             </div>
           </div>
         )}
 
         <p className="sv-muted" style={{ fontSize: 10, marginBottom: 0 }}>
-          Select individual files using the native Windows file picker. Maximum file size: 50 MB per file. Keep SecureVault open until the operation finishes.
+          Select files from your computer. Maximum file size: 50 MB per file. Browser uploads preserve original files; Electron can move originals after verification. Keep SecureVault open until the operation finishes.
         </p>
       </section>
 
@@ -1751,7 +1751,7 @@ async function hideSelectedFiles() {
                   fontSize: 32,
                 }}
               >
-                ðŸ”’
+                SV
               </div>
 
               <div>
@@ -1788,7 +1788,7 @@ async function hideSelectedFiles() {
                   setUnlockFormOpen(true);
                 }}
               >
-                ðŸ”’ Unlock Vault â†’
+                SV
               </button>
             )}
           </div>
@@ -1846,7 +1846,7 @@ async function hideSelectedFiles() {
                     unlockingVault || !vaultPassword.trim()
                   }
                 >
-                  {unlockingVault ? "Unlockingâ€¦" : "Unlock Vault â†’"}
+                  {unlockingVault ? "Unlocking..." : "Unlock Vault "}
                 </button>
 
                 <button
@@ -1876,7 +1876,7 @@ async function hideSelectedFiles() {
           className={`sv-toast sv-toast-${notice.type || "info"}`}
         >
           <span className="sv-toast-icon" aria-hidden="true">
-            {notice.type === "success" ? "âœ“" : notice.type === "error" ? "!" : "i"}
+            {notice.type === "success" ? "OK" : notice.type === "error" ? "!" : "i"}
           </span>
           <div className="sv-toast-message">
             <strong className="sv-toast-title">
@@ -1922,7 +1922,7 @@ async function hideSelectedFiles() {
             </h2>
             {categoryFilter && (
               <button type="button" className="sv-button" style={{ marginTop: 9, minHeight: 32 }} onClick={() => onNavigate?.("Files", { clearCategory: true })}>
-                â† Show all files
+                {"->"} Show all files
               </button>
             )}
 
@@ -1967,8 +1967,8 @@ async function hideSelectedFiles() {
             >
               <option value="date:desc">Newest first</option>
               <option value="date:asc">Oldest first</option>
-              <option value="name:asc">Name Aâ€“Z</option>
-              <option value="name:desc">Name Zâ€“A</option>
+              <option value="name:asc">Name A-Z</option>
+              <option value="name:desc">Name Z-A</option>
               <option value="size:desc">Largest first</option>
               <option value="size:asc">Smallest first</option>
             </select>
@@ -1979,7 +1979,7 @@ async function hideSelectedFiles() {
               disabled={loading}
               onClick={loadFiles}
             >
-              â†» Refresh
+               Refresh
             </button>
           </div>
         </div>
@@ -2031,7 +2031,7 @@ async function hideSelectedFiles() {
                             marginTop: 3,
                           }}
                         >
-                          Key version {file.keyVersion ?? "â€”"}
+                          Key version {file.keyVersion ?? "-"}
                         </div>
                       </div>
                     </div>
@@ -2063,7 +2063,7 @@ async function hideSelectedFiles() {
                         title={`Preview ${file.originalName}`}
                       >
                         {busyFileId === file.fileId
-                          ? "Workingâ€¦"
+                          ? "Working..."
                           : "Preview"}
                       </button>
                     </div>
@@ -2075,7 +2075,7 @@ async function hideSelectedFiles() {
 
           {loading && (
             <div className="sv-empty">
-              Loading files from your vaultâ€¦
+              Loading files from your vault...
             </div>
           )}
 
@@ -2094,7 +2094,7 @@ async function hideSelectedFiles() {
           <span className="sv-muted">
             {pagination.total === 0
               ? "0 files"
-              : `${(pagination.page - 1) * pagination.limit + 1}â€“${Math.min(
+              : `${(pagination.page - 1) * pagination.limit + 1}-${Math.min(
                   pagination.page * pagination.limit,
                   pagination.total
                 )} of ${pagination.total} file(s)`}
@@ -2112,7 +2112,7 @@ async function hideSelectedFiles() {
                 }))
               }
             >
-              â† Previous
+              {"->"} Previous
             </button>
 
             <button
@@ -2126,7 +2126,7 @@ async function hideSelectedFiles() {
                 }))
               }
             >
-              Next â†’
+              Next 
             </button>
           </div>
         </div>
@@ -2143,7 +2143,7 @@ async function hideSelectedFiles() {
             className="sv-button"
             onClick={() => onNavigate?.("Backups")}
           >
-            View backups â†’
+            View backups 
           </button>
         </div>
       </section>
@@ -2371,7 +2371,7 @@ async function hideSelectedFiles() {
                               changePptxSlide("previous")
                             }
                           >
-                            â† Previous
+                            {"->"} Previous
                           </button>
 
                           <span className="sv-muted">
@@ -2390,7 +2390,7 @@ async function hideSelectedFiles() {
                               changePptxSlide("next")
                             }
                           >
-                            Next â†’
+                            Next 
                           </button>
                         </div>
                       )}
@@ -2443,7 +2443,7 @@ async function hideSelectedFiles() {
                 onClick={() => restoreFile(preview.file)}
               >
                 {busyFileId === preview.file.fileId
-                  ? "Restoringâ€¦"
+                  ? "Restoring..."
                   : "Unhide"}
               </button>
 
@@ -2529,4 +2529,10 @@ async function hideSelectedFiles() {
     </section>
   );
 }
+
+
+
+
+
+
 
