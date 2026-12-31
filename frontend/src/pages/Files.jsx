@@ -1,4 +1,4 @@
-
+﻿
 import { PPTXViewer } from "pptxviewjs";
 import { parseMsDoc, renderMsDoc } from "@file-viewer/doc";
 import DOMPurify from "dompurify";
@@ -96,7 +96,7 @@ function getFileCategory(file) {
 
 function formatBytes(bytes = 0) {
   const value = Number(bytes);
-  if (!Number.isFinite(value) || value < 0) return "—";
+  if (!Number.isFinite(value) || value < 0) return "â€”";
   if (value === 0) return "0 B";
 
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -141,10 +141,10 @@ function getMimeTypeFromName(fileName = "") {
 }
 
 function formatDate(value) {
-  if (!value) return "—";
+  if (!value) return "â€”";
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "â€”";
 
   return date.toLocaleString(undefined, {
     year: "numeric",
@@ -365,6 +365,7 @@ export default function Files({ onNavigate, categoryFilter = null }) {
 
   const pptxCanvasRef = useRef(null);
   const pptxViewerRef = useRef(null);
+  const browserFileInputRef = useRef(null);
 
   // Local folder selection states.
   const [localFiles, setLocalFiles] = useState([]);
@@ -874,14 +875,38 @@ export default function Files({ onNavigate, categoryFilter = null }) {
   // ----------------------------------------------------------
 
 
+function handleBrowserFileSelection(event) {
+  const files = Array.from(event.target.files || []);
+
+  if (!files.length) return;
+
+  const discoveredFiles = files.map((file, index) => ({
+    token: `browser-${Date.now()}-${index}`,
+    name: file.name,
+    size: file.size,
+    type: file.type || getMimeTypeFromName(file.name),
+    browserFile: file,
+  }));
+
+  setLocalFiles(discoveredFiles);
+  setSelectedLocalNames(discoveredFiles.map((file) => file.token));
+  setSourceFolderName(`${discoveredFiles.length} individual file(s) selected`);
+  setNotice({
+    type: "success",
+    text: `${discoveredFiles.length} file(s) selected. Select the files you want to Hide.`,
+  });
+
+  // Allows selecting the same file again later.
+  event.target.value = "";
+}
+
 async function selectSourceFolder() {
   if (uploading || folderLoading) return;
 
+  // Browser fallback: use the standard browser file picker.
   if (!window.secureVault?.selectFiles) {
-    setNotice({
-      type: "error",
-      text: "Native Choose Files is available in the SecureVault Electron desktop application. Please open the desktop app.",
-    });
+    setNotice(null);
+    browserFileInputRef.current?.click();
     return;
   }
 
@@ -967,14 +992,10 @@ function toggleAllLocalFiles() {
 
 
 async function hideSelectedFiles() {
-  if (!window.secureVault?.readSelectedFile ||
-      !window.secureVault?.removeVerifiedSource) {
-    setNotice({
-      type: "error",
-      text: "SecureVault desktop file operations are unavailable. Please restart the Electron application.",
-    });
-    return;
-  }
+  const isElectron = Boolean(
+    window.secureVault?.readSelectedFile &&
+    window.secureVault?.removeVerifiedSource
+  );
 
   if (selectedLocalNames.length === 0) {
     setNotice({
@@ -1012,31 +1033,42 @@ async function hideSelectedFiles() {
           );
         }
 
-        // Read selected file through the secure Electron bridge.
-        const source = await window.secureVault.readSelectedFile(token);
+        let sourceHash = "";
+        let blob = null;
+        let sourceName = localFile.name;
 
-        if (
-          source.size !== localFile.size ||
-          !source.hash ||
-          source.bytes.length !== source.size
-        ) {
-          throw new Error("Source file verification failed.");
+        if (localFile.browserFile) {
+          // Browser upload: read the selected File and calculate its SHA-256.
+          blob = localFile.browserFile;
+          sourceHash = normalizeHash(await calculateSHA256(blob));
+        } else {
+          // Electron upload: retain the existing secure file bridge.
+          if (!isElectron) {
+            throw new Error("Desktop file access is unavailable. Please select the file again.");
+          }
+
+          const source = await window.secureVault.readSelectedFile(token);
+
+          if (
+            source.size !== localFile.size ||
+            !source.hash ||
+            source.bytes.length !== source.size
+          ) {
+            throw new Error("Source file verification failed.");
+          }
+
+          sourceHash = normalizeHash(source.hash);
+          sourceName = source.name;
+
+          blob = new Blob(
+            [source.bytes],
+            { type: localFile.type || getMimeTypeFromName(source.name) }
+          );
         }
-
-        const sourceHash = normalizeHash(source.hash);
-
-        const blob = new Blob(
-          [source.bytes],
-          { type: localFile.type || getMimeTypeFromName(source.name) }
-        );
 
         const formData = new FormData();
 
-        formData.append(
-          "files",
-          blob,
-          source.name
-        );
+        formData.append("files", blob, sourceName);
 
         // Existing backend upload route works without vault unlock.
         const result = await apiRequest("/vault/upload", {
@@ -1062,14 +1094,12 @@ async function hideSelectedFiles() {
           );
         }
 
-        // Electron main process rechecks source file hash and
-        // deletes it only when the expected hash matches.
-        await window.secureVault.removeVerifiedSource(
-          token,
-          backendHash
-        );
-
-        movedCount++;
+        // Only Electron may remove the original file after rechecking its hash.
+        // Browser uploads always leave the original file untouched.
+        if (!localFile.browserFile) {
+          await window.secureVault.removeVerifiedSource(token, backendHash);
+          movedCount++;
+        }
 
         setLocalFiles((current) =>
           current.filter((item) => item.token !== token)
@@ -1111,7 +1141,9 @@ async function hideSelectedFiles() {
     if (failedCount === 0) {
       setNotice({
         type: "success",
-        text: `${movedCount} file(s) successfully encrypted, verified and moved into SecureVault.`,
+        text: isElectron
+          ? `${movedCount} file(s) successfully encrypted, verified and moved into SecureVault.`
+          : `${selectedLocalNames.length} file(s) successfully encrypted and verified in SecureVault. Original files remain on your device.`,
       });
     } else {
       setNotice({
@@ -1120,7 +1152,7 @@ async function hideSelectedFiles() {
           `Hide completed. ${movedCount} file(s) moved successfully. ` +
           `${failedCount} file(s) could not be completed. ` +
           (duplicateCount > 0
-            ? "Some files may exist in both locations. Original files were preserved wherever verification failed. "
+            ? "Original files were preserved wherever verification failed. "
             : "") +
           messages.slice(0, 5).join(" | "),
       });
@@ -1466,7 +1498,7 @@ async function hideSelectedFiles() {
           <div className="sv-stat-label">Files in vault</div>
 
           <div className="sv-stat-value">
-            {vaultCount === null ? "…" : vaultCount}
+            {vaultCount === null ? "â€¦" : vaultCount}
           </div>
 
           <div className="sv-stat-foot">
@@ -1492,7 +1524,7 @@ async function hideSelectedFiles() {
             className="sv-stat-value"
             style={{ fontSize: 20 }}
           >
-            {loading ? "Connecting…" : "Backend linked"}
+            {loading ? "Connectingâ€¦" : "Backend linked"}
           </div>
 
           <div className="sv-stat-foot">
@@ -1523,12 +1555,12 @@ async function hideSelectedFiles() {
               marginBottom: 10,
             }}
           >
-            🔐
+            ðŸ”
           </div>
 
           <div style={{ fontSize: 14, fontWeight: 750 }}>
             {folderLoading
-  ? "Opening file picker…"
+  ? "Opening file pickerâ€¦"
   : "Select files from your computer"}
           </div>
 
@@ -1536,13 +1568,20 @@ async function hideSelectedFiles() {
   Select individual files from Desktop, Documents, Downloads,
   external drives, or any other location.
 </p>
+          <input
+            ref={browserFileInputRef}
+            type="file"
+            multiple
+            hidden
+            onChange={handleBrowserFileSelection}
+          />
           <button
             type="button"
             className="sv-button sv-button-primary"
             disabled={uploading || folderLoading}
             onClick={selectSourceFolder}
           >
-           {folderLoading ? "Please wait…" : "📄 Choose Files"}
+           {folderLoading ? "Please waitâ€¦" : "ðŸ“„ Choose Files"}
           </button>
 
           {sourceFolderName && (
@@ -1652,8 +1691,8 @@ async function hideSelectedFiles() {
                 onClick={hideSelectedFiles}
               >
                 {uploading
-                  ? "Encrypting and moving files…"
-                  : `🔒 Hide ${selectedLocalNames.length} selected file(s)`}
+                  ? "Encrypting and moving filesâ€¦"
+                  : `ðŸ”’ Hide ${selectedLocalNames.length} selected file(s)`}
               </button>
             </div>
           </div>
@@ -1712,7 +1751,7 @@ async function hideSelectedFiles() {
                   fontSize: 32,
                 }}
               >
-                🔒
+                ðŸ”’
               </div>
 
               <div>
@@ -1749,7 +1788,7 @@ async function hideSelectedFiles() {
                   setUnlockFormOpen(true);
                 }}
               >
-                🔒 Unlock Vault →
+                ðŸ”’ Unlock Vault â†’
               </button>
             )}
           </div>
@@ -1807,7 +1846,7 @@ async function hideSelectedFiles() {
                     unlockingVault || !vaultPassword.trim()
                   }
                 >
-                  {unlockingVault ? "Unlocking…" : "Unlock Vault →"}
+                  {unlockingVault ? "Unlockingâ€¦" : "Unlock Vault â†’"}
                 </button>
 
                 <button
@@ -1837,7 +1876,7 @@ async function hideSelectedFiles() {
           className={`sv-toast sv-toast-${notice.type || "info"}`}
         >
           <span className="sv-toast-icon" aria-hidden="true">
-            {notice.type === "success" ? "✓" : notice.type === "error" ? "!" : "i"}
+            {notice.type === "success" ? "âœ“" : notice.type === "error" ? "!" : "i"}
           </span>
           <div className="sv-toast-message">
             <strong className="sv-toast-title">
@@ -1855,7 +1894,7 @@ async function hideSelectedFiles() {
             aria-label="Dismiss notification"
             onClick={() => setNotice(null)}
           >
-            ×
+            Ã—
           </button>
         </div>
       )}
@@ -1883,7 +1922,7 @@ async function hideSelectedFiles() {
             </h2>
             {categoryFilter && (
               <button type="button" className="sv-button" style={{ marginTop: 9, minHeight: 32 }} onClick={() => onNavigate?.("Files", { clearCategory: true })}>
-                ← Show all files
+                â† Show all files
               </button>
             )}
 
@@ -1928,8 +1967,8 @@ async function hideSelectedFiles() {
             >
               <option value="date:desc">Newest first</option>
               <option value="date:asc">Oldest first</option>
-              <option value="name:asc">Name A–Z</option>
-              <option value="name:desc">Name Z–A</option>
+              <option value="name:asc">Name Aâ€“Z</option>
+              <option value="name:desc">Name Zâ€“A</option>
               <option value="size:desc">Largest first</option>
               <option value="size:asc">Smallest first</option>
             </select>
@@ -1940,7 +1979,7 @@ async function hideSelectedFiles() {
               disabled={loading}
               onClick={loadFiles}
             >
-              ↻ Refresh
+              â†» Refresh
             </button>
           </div>
         </div>
@@ -1992,7 +2031,7 @@ async function hideSelectedFiles() {
                             marginTop: 3,
                           }}
                         >
-                          Key version {file.keyVersion ?? "—"}
+                          Key version {file.keyVersion ?? "â€”"}
                         </div>
                       </div>
                     </div>
@@ -2024,7 +2063,7 @@ async function hideSelectedFiles() {
                         title={`Preview ${file.originalName}`}
                       >
                         {busyFileId === file.fileId
-                          ? "Working…"
+                          ? "Workingâ€¦"
                           : "Preview"}
                       </button>
                     </div>
@@ -2036,7 +2075,7 @@ async function hideSelectedFiles() {
 
           {loading && (
             <div className="sv-empty">
-              Loading files from your vault…
+              Loading files from your vaultâ€¦
             </div>
           )}
 
@@ -2055,7 +2094,7 @@ async function hideSelectedFiles() {
           <span className="sv-muted">
             {pagination.total === 0
               ? "0 files"
-              : `${(pagination.page - 1) * pagination.limit + 1}–${Math.min(
+              : `${(pagination.page - 1) * pagination.limit + 1}â€“${Math.min(
                   pagination.page * pagination.limit,
                   pagination.total
                 )} of ${pagination.total} file(s)`}
@@ -2073,7 +2112,7 @@ async function hideSelectedFiles() {
                 }))
               }
             >
-              ← Previous
+              â† Previous
             </button>
 
             <button
@@ -2087,7 +2126,7 @@ async function hideSelectedFiles() {
                 }))
               }
             >
-              Next →
+              Next â†’
             </button>
           </div>
         </div>
@@ -2104,7 +2143,7 @@ async function hideSelectedFiles() {
             className="sv-button"
             onClick={() => onNavigate?.("Backups")}
           >
-            View backups →
+            View backups â†’
           </button>
         </div>
       </section>
@@ -2332,7 +2371,7 @@ async function hideSelectedFiles() {
                               changePptxSlide("previous")
                             }
                           >
-                            ← Previous
+                            â† Previous
                           </button>
 
                           <span className="sv-muted">
@@ -2351,7 +2390,7 @@ async function hideSelectedFiles() {
                               changePptxSlide("next")
                             }
                           >
-                            Next →
+                            Next â†’
                           </button>
                         </div>
                       )}
@@ -2404,7 +2443,7 @@ async function hideSelectedFiles() {
                 onClick={() => restoreFile(preview.file)}
               >
                 {busyFileId === preview.file.fileId
-                  ? "Restoring…"
+                  ? "Restoringâ€¦"
                   : "Unhide"}
               </button>
 
@@ -2490,3 +2529,4 @@ async function hideSelectedFiles() {
     </section>
   );
 }
+
