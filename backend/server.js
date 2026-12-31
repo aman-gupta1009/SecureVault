@@ -44,6 +44,7 @@ const vaultLockRoutes =
     require("./routes/vaultLockRoutes");
 
 const app = express();
+app.set('trust proxy', 1);
 
 const PORT = Number(process.env.PORT || 4000);
 
@@ -216,6 +217,8 @@ app.use(
 // NOTIFICATIONS MODULE
 // =====================================================
 
+
+
 app.use(
     "/api/notifications",
     notificationRoutes
@@ -317,3 +320,6 @@ async function startServer() {
 }
 
 startServer();
+
+
+
