@@ -1,5 +1,5 @@
 
-const { sendEmail } = require("./brevoEmailService");
+const { sendEmail } = require("./mailjetEmailService");
 
 // Escape dynamic HTML content.
 function escapeHTML(value) {
@@ -421,3 +421,5 @@ module.exports = {
     sendOTPEmail,
     sendShareInvitationEmail
 };
+
+

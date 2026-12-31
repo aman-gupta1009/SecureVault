@@ -1,5 +1,5 @@
 
-const { sendEmail } = require("./brevoEmailService");
+const { sendEmail } = require("./mailjetEmailService");
 
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => {
@@ -277,3 +277,5 @@ module.exports = {
     sendShareAccessOTPEmail,
     sendShareInvitationEmail
 };
+
+
