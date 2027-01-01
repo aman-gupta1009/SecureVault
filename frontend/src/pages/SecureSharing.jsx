@@ -421,7 +421,6 @@ async function confirmRevoke() {
                     onChange={() => setPermissionType("VIEW")}
                   />
 
-                  <span className="permission-icon">◉</span>
 
                   <span>
                     <strong>View only</strong>
