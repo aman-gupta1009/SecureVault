@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useState } from "react";
 import "./SecureSharing.css";
 
@@ -29,7 +29,7 @@ function formatDate(value) {
   if (!value) return "No expiry";
 
   const date = new Date(value);
-if (Number.isNaN(date.getTime())) return "â€”";
+if (Number.isNaN(date.getTime())) return "—";
 
   return date.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -45,7 +45,7 @@ if (Number.isNaN(date.getTime())) return "â€”";
 
 function formatBytes(value = 0) {
   const bytes = Number(value);
-  if (!Number.isFinite(bytes) || bytes <= 0) return "â€”";
+  if (!Number.isFinite(bytes) || bytes <= 0) return "—";
 
   const units = ["B", "KB", "MB", "GB", "TB"];
   const index = Math.min(
@@ -309,7 +309,7 @@ async function confirmRevoke() {
         </div>
 
         <div className="sharing-heading-icon" aria-hidden="true">
-          ðŸ”’
+          🔒
         </div>
       </header>
 
@@ -319,7 +319,7 @@ async function confirmRevoke() {
           role="status"
           aria-live="polite"
         >
-          <span>{notice.type === "success" ? "âœ“" : "!"}</span>
+          <span>{notice.type === "success" ? "✓" : "!"}</span>
           {notice.text}
 
           <button
@@ -327,7 +327,7 @@ async function confirmRevoke() {
             onClick={() => setNotice(null)}
             aria-label="Dismiss"
           >
-            Ã—
+            ×
           </button>
         </div>
       )}
@@ -360,7 +360,7 @@ async function confirmRevoke() {
               <h2>Send a secure invitation</h2>
             </div>
 
-            <span className="sharing-panel-symbol">ï¼‹</span>
+            <span className="sharing-panel-symbol">＋</span>
           </div>
 
           <form onSubmit={handleCreateShare}>
@@ -378,7 +378,7 @@ async function confirmRevoke() {
 
                 {files.map((file) => (
                   <option key={file.fileId} value={file.fileId}>
-                    {file.originalName} â€” {formatBytes(file.fileSize)}
+                    {file.originalName} — {formatBytes(file.fileSize)}
                   </option>
                 ))}
               </select>
@@ -421,7 +421,7 @@ async function confirmRevoke() {
                     onChange={() => setPermissionType("VIEW")}
                   />
 
-                  <span className="permission-icon">â—‰</span>
+                  <span className="permission-icon">◉</span>
 
                   <span>
                     <strong>View only</strong>
@@ -444,7 +444,7 @@ async function confirmRevoke() {
                     onChange={() => setPermissionType("DOWNLOAD")}
                   />
 
-                  <span className="permission-icon">â‡©</span>
+                  <span className="permission-icon">⇩</span>
 
                   <span>
                     <strong>View & download</strong>
@@ -539,7 +539,7 @@ async function confirmRevoke() {
             </div>
 
             <div className="sharing-security-note">
-              <span>â“˜</span>
+              <span>ⓘ</span>
 
               <p>
                 Email OTP verification is required before the recipient
@@ -553,9 +553,9 @@ async function confirmRevoke() {
               type="submit"
               disabled={creating || loading}
             >
-              {creating ? "Sending invitationâ€¦" : "Send"}
+              {creating ? "Sending invitation…" : "Send"}
 
-              <span>{creating ? "â€¦" : "â†’"}</span>
+              <span>{creating ? "…" : "→"}</span>
             </button>
           </form>
         </article>
@@ -574,7 +574,7 @@ async function confirmRevoke() {
 
           <div className="protection-list">
             <div>
-              <span>âœ“</span>
+              <span>✓</span>
               <section>
                 <strong>Recipient email verification</strong>
                 <small>One-time password sent to the recipient</small>
@@ -582,7 +582,7 @@ async function confirmRevoke() {
             </div>
 
             <div>
-              <span>âœ“</span>
+              <span>✓</span>
               <section>
                 <strong>Expiry controls</strong>
                 <small>Automatically disable access after expiry</small>
@@ -590,7 +590,7 @@ async function confirmRevoke() {
             </div>
 
             <div>
-              <span>âœ“</span>
+              <span>✓</span>
               <section>
                 <strong>Open and download limits</strong>
                 <small>Separate limits for openings and downloads</small>
@@ -598,7 +598,7 @@ async function confirmRevoke() {
             </div>
 
             <div>
-              <span>âœ“</span>
+              <span>✓</span>
               <section>
                 <strong>Instant revocation</strong>
                 <small>Disable an active share when needed</small>
@@ -606,7 +606,7 @@ async function confirmRevoke() {
             </div>
 
             <div>
-              <span>âœ“</span>
+              <span>✓</span>
               <section>
                 <strong>Activity monitoring</strong>
                 <small>
@@ -656,18 +656,18 @@ async function confirmRevoke() {
               onClick={loadData}
               disabled={loading}
             >
-              â†» Refresh
+              ↻ Refresh
             </button>
           </div>
         </div>
 
         {loading ? (
           <div className="sharing-empty">
-            Loading your sharesâ€¦
+            Loading your shares…
           </div>
         ) : shares.length === 0 ? (
           <div className="sharing-empty">
-            <span>ðŸ”’</span>
+            <span>🔒</span>
             <strong>No shares found</strong>
 
             <p>
@@ -752,7 +752,7 @@ async function confirmRevoke() {
       onClick={() => handleRevoke(share.shareId)}
     >
       {revokingId === share.shareId
-        ? "Revokingâ€¦"
+        ? "Revoking…"
         : "Revoke"}
     </button>
   )}
@@ -836,10 +836,10 @@ async function confirmRevoke() {
             {activityEvents.map((event) => (
               <tr key={event.eventId}>
                 <td>{event.eventType}</td>
-                <td>{event.recipientEmail || "â€”"}</td>
+                <td>{event.recipientEmail || "—"}</td>
                 <td>{formatDate(event.createdAt)}</td>
-                <td>{event.ipAddress || "â€”"}</td>
-                <td>{event.userAgent || "â€”"}</td>
+                <td>{event.ipAddress || "—"}</td>
+                <td>{event.userAgent || "—"}</td>
               </tr>
             ))}
           </tbody>

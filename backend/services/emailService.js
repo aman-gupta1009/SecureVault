@@ -297,10 +297,10 @@ function buildShareInvitationHTML({
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr>
             <td align="center">
-                <table role="presentation" width="560" cellpadding="0" cellspacing="0"
-                    style="max-width:560px;width:100%;background:#111a15;border:1px solid #26372d;border-radius:16px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                    style="width:100%;max-width:560px;box-sizing:border-box;background:#111a15;border:1px solid #26372d;border-radius:16px;">
                     <tr>
-                        <td style="padding:32px;">
+                        <td style="padding:32px 20px;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word;">
                             <div style="text-align:center;color:#8af0b3;font-size:22px;font-weight:bold;letter-spacing:2px;">
                                 SECUREVAULT
                             </div>
@@ -339,7 +339,7 @@ function buildShareInvitationHTML({
 
                             <div style="text-align:center;margin:30px 0;">
                                 <a href="${safeShareUrl}"
-                                    style="display:inline-block;padding:15px 28px;background:#23834d;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:bold;font-size:14px;">
+                                    style="display:inline-block;max-width:100%;box-sizing:border-box;padding:15px 20px;background:#23834d;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:bold;font-size:14px;overflow-wrap:anywhere;">
                                     Open shared file
                                 </a>
                             </div>

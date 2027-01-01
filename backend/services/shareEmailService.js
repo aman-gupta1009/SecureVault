@@ -154,7 +154,11 @@ async function sendShareInvitationEmail(
 
     const safePermission = escapeHTML(permissionLabel);
     const expiryText = expiresAt
-        ? new Date(expiresAt).toLocaleString()
+        ? new Date(expiresAt).toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            dateStyle: "medium",
+            timeStyle: "short"
+        })
         : "No automatic expiry";
 
     const safeExpiry = escapeHTML(expiryText);

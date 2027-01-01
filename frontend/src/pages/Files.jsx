@@ -1897,7 +1897,7 @@ async function hideSelectedFiles() {
             aria-label="Dismiss notification"
             onClick={() => setNotice(null)}
           >
-            Ã—
+            ×
           </button>
         </div>
       )}

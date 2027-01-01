@@ -105,6 +105,16 @@ export default function RecipientShare({ shareToken }) {
   const [downloading, setDownloading] = useState(false);
   const [notice, setNotice] = useState(null);
 
+  const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
+const [imageZoom, setImageZoom] = useState({
+  scale: 1,
+  x: 0,
+  y: 0,
+});
+
+const pointersRef = useRef(new Map());
+const gestureRef = useRef(null);
+
   const previewUrlRef = useRef("");
 
   const showError = (message) => {
@@ -125,6 +135,104 @@ export default function RecipientShare({ shareToken }) {
     setPreviewType("");
   }, []);
 
+
+  const closeFullscreenPreview = () => {
+  setIsPreviewFullscreen(false);
+  setImageZoom({ scale: 1, x: 0, y: 0 });
+  pointersRef.current.clear();
+  gestureRef.current = null;
+};
+
+const handlePreviewPointerDown = (event) => {
+  event.currentTarget.setPointerCapture(event.pointerId);
+
+  pointersRef.current.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY,
+  });
+
+  const pointers = [...pointersRef.current.values()];
+
+  if (pointers.length === 2) {
+    const distance = Math.hypot(
+      pointers[0].x - pointers[1].x,
+      pointers[0].y - pointers[1].y
+    );
+
+    gestureRef.current = {
+      mode: "pinch",
+      distance,
+      scale: imageZoom.scale,
+    };
+  } else {
+    gestureRef.current = {
+      mode: "pan",
+      x: event.clientX,
+      y: event.clientY,
+    };
+  }
+};
+
+const handlePreviewPointerMove = (event) => {
+  if (!pointersRef.current.has(event.pointerId)) return;
+
+  pointersRef.current.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY,
+  });
+
+  const pointers = [...pointersRef.current.values()];
+  const gesture = gestureRef.current;
+
+  if (pointers.length === 2 && gesture?.mode === "pinch") {
+    const distance = Math.hypot(
+      pointers[0].x - pointers[1].x,
+      pointers[0].y - pointers[1].y
+    );
+
+    const scale = Math.min(
+      5,
+      Math.max(
+        1,
+        gesture.scale * (distance / Math.max(gesture.distance, 1))
+      )
+    );
+
+    setImageZoom((previous) => ({
+      ...previous,
+      scale,
+    }));
+  } else if (pointers.length === 1 && gesture?.mode === "pan") {
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+
+    setImageZoom((previous) => ({
+      ...previous,
+      x: previous.scale > 1 ? previous.x + dx : 0,
+      y: previous.scale > 1 ? previous.y + dy : 0,
+    }));
+
+    gestureRef.current = {
+      mode: "pan",
+      x: event.clientX,
+      y: event.clientY,
+    };
+  }
+};
+
+const handlePreviewPointerUp = (event) => {
+  pointersRef.current.delete(event.pointerId);
+
+  const remaining = [...pointersRef.current.values()];
+
+  gestureRef.current = remaining.length
+    ? {
+        mode: "pan",
+        x: remaining[0].x,
+        y: remaining[0].y,
+      }
+    : null;
+};
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) {
@@ -311,6 +419,22 @@ export default function RecipientShare({ shareToken }) {
   const watermarkText = shareInfo?.watermarkEnabled
     ? `${shareInfo.watermark?.recipientEmail || recipientEmail} • SECUREVAULT`
     : "";
+
+  useEffect(() => {
+  if (!isPreviewFullscreen) return;
+
+  const handleEscape = (event) => {
+    if (event.key === "Escape") {
+      closeFullscreenPreview();
+    }
+  };
+
+  window.addEventListener("keydown", handleEscape);
+
+  return () => {
+    window.removeEventListener("keydown", handleEscape);
+  };
+}, [isPreviewFullscreen]);
 
   if (!shareToken) {
     return (
@@ -505,10 +629,15 @@ export default function RecipientShare({ shareToken }) {
                     <div className="recipient-preview-content">
                       {isImage ? (
                         <img
-                          src={previewUrl}
-                          alt={shareInfo.fileName}
-                          draggable="false"
-                        />
+  src={previewUrl}
+  alt={shareInfo.fileName}
+  draggable="false"
+  onClick={() => {
+    setImageZoom({ scale: 1, x: 0, y: 0 });
+    setIsPreviewFullscreen(true);
+  }}
+  style={{ cursor: "zoom-in" }}
+/>
                       ) : isPdf ? (
                         <iframe
                           title="Shared PDF preview"
@@ -552,6 +681,71 @@ export default function RecipientShare({ shareToken }) {
                     </div>
                   )}
                 </div>
+
+                  {isPreviewFullscreen && previewUrl && (
+  <div
+    className="recipient-fullscreen"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Fullscreen secure file preview"
+  >
+    <div className="recipient-fullscreen-toolbar">
+      <span>{shareInfo.fileName}</span>
+
+      <button
+        type="button"
+        onClick={closeFullscreenPreview}
+        aria-label="Close fullscreen preview"
+      >
+        ×
+      </button>
+    </div>
+
+    <div
+      className="recipient-fullscreen-stage"
+      onPointerDown={handlePreviewPointerDown}
+      onPointerMove={handlePreviewPointerMove}
+      onPointerUp={handlePreviewPointerUp}
+      onPointerCancel={handlePreviewPointerUp}
+      onLostPointerCapture={handlePreviewPointerUp}
+    >
+      {isImage ? (
+        <img
+          src={previewUrl}
+          alt={shareInfo.fileName}
+          draggable="false"
+          style={{
+            transform: `translate(${imageZoom.x}px, ${imageZoom.y}px) scale(${imageZoom.scale})`,
+          }}
+        />
+      ) : isPdf ? (
+        <iframe
+          title="Fullscreen shared PDF preview"
+          src={previewUrl}
+          className="recipient-pdf-frame"
+        />
+      ) : isText ? (
+        <iframe
+          title="Fullscreen shared text preview"
+          src={previewUrl}
+          className="recipient-text-frame"
+        />
+      ) : (
+        <div className="recipient-preview-message">
+          Preview not available
+        </div>
+      )}
+
+      {shareInfo.watermarkEnabled && (
+        <div className="recipient-watermark" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, index) => (
+            <span key={index}>{watermarkText}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  </div>
+)}
 
                 <div className="recipient-actions">
                   {!isViewOnly && (
