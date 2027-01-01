@@ -1553,6 +1553,9 @@ async function hideSelectedFiles() {
             style={{
               fontSize: 30,
               marginBottom: 10,
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
             }}
           >
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
@@ -2126,7 +2129,7 @@ async function hideSelectedFiles() {
                 }))
               }
             >
-              Next 
+              Next
             </button>
           </div>
         </div>
@@ -2143,7 +2146,7 @@ async function hideSelectedFiles() {
             className="sv-button"
             onClick={() => onNavigate?.("Backups")}
           >
-            View backups 
+            View backups
           </button>
         </div>
       </section>
@@ -2390,7 +2393,7 @@ async function hideSelectedFiles() {
                               changePptxSlide("next")
                             }
                           >
-                            Next 
+                            Next
                           </button>
                         </div>
                       )}
@@ -2529,10 +2532,3 @@ async function hideSelectedFiles() {
     </section>
   );
 }
-
-
-
-
-
-
-

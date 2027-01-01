@@ -365,10 +365,13 @@ async function createShare(req, res, next) {
 
         } catch (emailError) {
 
-            console.error(
-                "Share invitation email failed:",
-                emailError.message
-            );
+          console.error("Share invitation email failed:", {
+    name: emailError.name,
+    message: emailError.message,
+    code: emailError.code || null,
+    cause: emailError.cause?.message || null,
+    causeCode: emailError.cause?.code || null
+});
 
             // Revoke the share if invitation email fails.
             let revoked = false;

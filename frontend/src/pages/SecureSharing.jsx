@@ -1,4 +1,4 @@
-
+﻿
 import { useCallback, useEffect, useState } from "react";
 import "./SecureSharing.css";
 
@@ -24,15 +24,28 @@ async function request(path, options = {}) {
   return result;
 }
 
+
 function formatDate(value) {
   if (!value) return "No expiry";
+
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+if (Number.isNaN(date.getTime())) return "â€”";
+
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
+
 
 function formatBytes(value = 0) {
   const bytes = Number(value);
-  if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+  if (!Number.isFinite(bytes) || bytes <= 0) return "â€”";
 
   const units = ["B", "KB", "MB", "GB", "TB"];
   const index = Math.min(
@@ -58,6 +71,7 @@ export default function SecureSharing() {
   const [notice, setNotice] = useState(null);
   const [filter, setFilter] = useState("ALL");
   const [revokingId, setRevokingId] = useState(null);
+  const [pendingRevokeShareId, setPendingRevokeShareId] = useState(null);
 
   const [selectedActivityShare, setSelectedActivityShare] = useState(null);
 const [activityEvents, setActivityEvents] = useState([]);
@@ -205,36 +219,39 @@ const [activityFilter, setActivityFilter] = useState("");
   }
 
   async function handleRevoke(shareId) {
-    const confirmed = window.confirm(
-      "Revoke this share? The recipient will no longer be able to access the file."
-    );
+  setPendingRevokeShareId(shareId);
+}
 
-    if (!confirmed) return;
+async function confirmRevoke() {
+  const shareId = pendingRevokeShareId;
 
-    setRevokingId(shareId);
-    setNotice(null);
+  if (!shareId) return;
 
-    try {
-      await request(`/shares/${shareId}`, {
-        method: "DELETE",
-      });
+  setRevokingId(shareId);
+  setNotice(null);
 
-      setNotice({
-        type: "success",
-        text: "Share access has been revoked.",
-      });
+  try {
+    await request(`/shares/${shareId}`, {
+      method: "DELETE",
+    });
 
-      await loadData();
+    setNotice({
+      type: "success",
+      text: "Share access has been revoked.",
+    });
 
-    } catch (error) {
-      setNotice({
-        type: "error",
-        text: error.message || "Unable to revoke this share.",
-      });
-    } finally {
-      setRevokingId(null);
-    }
+    setPendingRevokeShareId(null);
+    await loadData();
+
+  } catch (error) {
+    setNotice({
+      type: "error",
+      text: error.message || "Unable to revoke this share.",
+    });
+  } finally {
+    setRevokingId(null);
   }
+}
 
   async function loadShareActivity(shareId, page = 1, eventType = activityFilter) {
   setActivityLoading(true);
@@ -292,7 +309,7 @@ const [activityFilter, setActivityFilter] = useState("");
         </div>
 
         <div className="sharing-heading-icon" aria-hidden="true">
-          🔒
+          ðŸ”’
         </div>
       </header>
 
@@ -302,7 +319,7 @@ const [activityFilter, setActivityFilter] = useState("");
           role="status"
           aria-live="polite"
         >
-          <span>{notice.type === "success" ? "✓" : "!"}</span>
+          <span>{notice.type === "success" ? "âœ“" : "!"}</span>
           {notice.text}
 
           <button
@@ -310,7 +327,7 @@ const [activityFilter, setActivityFilter] = useState("");
             onClick={() => setNotice(null)}
             aria-label="Dismiss"
           >
-            ×
+            Ã—
           </button>
         </div>
       )}
@@ -343,7 +360,7 @@ const [activityFilter, setActivityFilter] = useState("");
               <h2>Send a secure invitation</h2>
             </div>
 
-            <span className="sharing-panel-symbol">＋</span>
+            <span className="sharing-panel-symbol">ï¼‹</span>
           </div>
 
           <form onSubmit={handleCreateShare}>
@@ -361,7 +378,7 @@ const [activityFilter, setActivityFilter] = useState("");
 
                 {files.map((file) => (
                   <option key={file.fileId} value={file.fileId}>
-                    {file.originalName} — {formatBytes(file.fileSize)}
+                    {file.originalName} â€” {formatBytes(file.fileSize)}
                   </option>
                 ))}
               </select>
@@ -404,7 +421,7 @@ const [activityFilter, setActivityFilter] = useState("");
                     onChange={() => setPermissionType("VIEW")}
                   />
 
-                  <span className="permission-icon">◉</span>
+                  <span className="permission-icon">â—‰</span>
 
                   <span>
                     <strong>View only</strong>
@@ -427,7 +444,7 @@ const [activityFilter, setActivityFilter] = useState("");
                     onChange={() => setPermissionType("DOWNLOAD")}
                   />
 
-                  <span className="permission-icon">⇩</span>
+                  <span className="permission-icon">â‡©</span>
 
                   <span>
                     <strong>View & download</strong>
@@ -522,7 +539,7 @@ const [activityFilter, setActivityFilter] = useState("");
             </div>
 
             <div className="sharing-security-note">
-              <span>ⓘ</span>
+              <span>â“˜</span>
 
               <p>
                 Email OTP verification is required before the recipient
@@ -536,9 +553,9 @@ const [activityFilter, setActivityFilter] = useState("");
               type="submit"
               disabled={creating || loading}
             >
-              {creating ? "Sending invitation…" : "Send"}
+              {creating ? "Sending invitationâ€¦" : "Send"}
 
-              <span>{creating ? "…" : "→"}</span>
+              <span>{creating ? "â€¦" : "â†’"}</span>
             </button>
           </form>
         </article>
@@ -557,7 +574,7 @@ const [activityFilter, setActivityFilter] = useState("");
 
           <div className="protection-list">
             <div>
-              <span>✓</span>
+              <span>âœ“</span>
               <section>
                 <strong>Recipient email verification</strong>
                 <small>One-time password sent to the recipient</small>
@@ -565,7 +582,7 @@ const [activityFilter, setActivityFilter] = useState("");
             </div>
 
             <div>
-              <span>✓</span>
+              <span>âœ“</span>
               <section>
                 <strong>Expiry controls</strong>
                 <small>Automatically disable access after expiry</small>
@@ -573,7 +590,7 @@ const [activityFilter, setActivityFilter] = useState("");
             </div>
 
             <div>
-              <span>✓</span>
+              <span>âœ“</span>
               <section>
                 <strong>Open and download limits</strong>
                 <small>Separate limits for openings and downloads</small>
@@ -581,7 +598,7 @@ const [activityFilter, setActivityFilter] = useState("");
             </div>
 
             <div>
-              <span>✓</span>
+              <span>âœ“</span>
               <section>
                 <strong>Instant revocation</strong>
                 <small>Disable an active share when needed</small>
@@ -589,7 +606,7 @@ const [activityFilter, setActivityFilter] = useState("");
             </div>
 
             <div>
-              <span>✓</span>
+              <span>âœ“</span>
               <section>
                 <strong>Activity monitoring</strong>
                 <small>
@@ -639,18 +656,18 @@ const [activityFilter, setActivityFilter] = useState("");
               onClick={loadData}
               disabled={loading}
             >
-              ↻ Refresh
+              â†» Refresh
             </button>
           </div>
         </div>
 
         {loading ? (
           <div className="sharing-empty">
-            Loading your shares…
+            Loading your sharesâ€¦
           </div>
         ) : shares.length === 0 ? (
           <div className="sharing-empty">
-            <span>🔒</span>
+            <span>ðŸ”’</span>
             <strong>No shares found</strong>
 
             <p>
@@ -735,7 +752,7 @@ const [activityFilter, setActivityFilter] = useState("");
       onClick={() => handleRevoke(share.shareId)}
     >
       {revokingId === share.shareId
-        ? "Revoking…"
+        ? "Revokingâ€¦"
         : "Revoke"}
     </button>
   )}
@@ -819,10 +836,10 @@ const [activityFilter, setActivityFilter] = useState("");
             {activityEvents.map((event) => (
               <tr key={event.eventId}>
                 <td>{event.eventType}</td>
-                <td>{event.recipientEmail || "—"}</td>
+                <td>{event.recipientEmail || "â€”"}</td>
                 <td>{formatDate(event.createdAt)}</td>
-                <td>{event.ipAddress || "—"}</td>
-                <td>{event.userAgent || "—"}</td>
+                <td>{event.ipAddress || "â€”"}</td>
+                <td>{event.userAgent || "â€”"}</td>
               </tr>
             ))}
           </tbody>
@@ -867,6 +884,58 @@ const [activityFilter, setActivityFilter] = useState("");
     )}
   </section>
 )}
+
+
+      {pendingRevokeShareId !== null && (
+        <div
+          className="sharing-modal-overlay"
+          onClick={() => {
+            if (revokingId === null) {
+              setPendingRevokeShareId(null);
+            }
+          }}
+        >
+          <div
+            className="sharing-confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="revoke-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="sharing-modal-icon">!</div>
+
+            <span className="sharing-eyebrow">SECURE SHARING</span>
+
+            <h2 id="revoke-modal-title">Revoke Shared File?</h2>
+
+            <p>
+              The recipient will no longer be able to access this file.
+              This action cannot be undone.
+            </p>
+
+            <div className="sharing-modal-actions">
+              <button
+                type="button"
+                className="sharing-modal-cancel"
+                disabled={revokingId !== null}
+                onClick={() => setPendingRevokeShareId(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="sharing-modal-revoke"
+                disabled={revokingId !== null}
+                onClick={confirmRevoke}
+              >
+                {revokingId !== null ? "Revoking..." : "Revoke Access"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </main>
   );
 }
