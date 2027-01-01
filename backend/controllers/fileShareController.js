@@ -352,14 +352,7 @@ async function createShare(req, res, next) {
                 email: recipientEmail,
                 fileName: file.original_name,
                 permissionType: share.permissionType,
-                expiresAt: share.expiresAt
-                    ? new Date(
-                        share.expiresAt
-                    ).toLocaleString("en-IN", {
-                        dateStyle: "medium",
-                        timeStyle: "short"
-                    })
-                    : "No expiry",
+                expiresAt: share.expiresAt || null,
                 shareUrl
             });
 

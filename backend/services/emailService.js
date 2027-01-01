@@ -379,6 +379,14 @@ async function sendShareInvitationEmail({
         throw new Error("INVALID_SHARE_INVITATION_DETAILS");
     }
 
+    const expiryText = expiresAt
+        ? new Date(expiresAt).toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
+            dateStyle: "medium",
+            timeStyle: "short"
+        })
+        : "No expiry set";
+
     const text = `
 SECUREVAULT - FILE SHARING INVITATION
 
@@ -386,7 +394,7 @@ A secure file has been shared with you.
 
 File: ${fileName}
 Permission: ${permissionType}
-Expires: ${expiresAt || "No expiry set"}
+Expires: ${expiryText}
 
 Open your shared file:
 ${shareUrl}
@@ -405,7 +413,7 @@ Privacy. Security. Control.
     const html = buildShareInvitationHTML({
         fileName,
         permissionType,
-        expiresAt,
+        expiresAt: expiryText,
         shareUrl
     });
 
