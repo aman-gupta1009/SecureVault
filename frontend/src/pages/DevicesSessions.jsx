@@ -324,7 +324,7 @@ export default function DevicesSessions() {
             label="Active sessions"
             value={loading ? "—" : sessions.length}
             detail="Currently valid sign-ins"
-            icon="◉"
+            icon="◎"
           />
 
           <SummaryCard
@@ -467,7 +467,7 @@ export default function DevicesSessions() {
         )}
 
         <div className="dss-security-note">
-          <div className="dss-security-note-icon">盾</div>
+          <div className="dss-security-note-icon">🛡</div>
           <div>
             <strong>Keep your account secure</strong>
             <p>

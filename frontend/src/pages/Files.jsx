@@ -1,4 +1,4 @@
-﻿
+
 import { PPTXViewer } from "pptxviewjs";
 import { parseMsDoc, renderMsDoc } from "@file-viewer/doc";
 import DOMPurify from "dompurify";
@@ -1879,7 +1879,7 @@ async function hideSelectedFiles() {
           className={`sv-toast sv-toast-${notice.type || "info"}`}
         >
           <span className="sv-toast-icon" aria-hidden="true">
-            {notice.type === "success" ? "OK" : notice.type === "error" ? "!" : "i"}
+            {notice.type === "success" ? "✓" : notice.type === "error" ? "!" : "i"}
           </span>
           <div className="sv-toast-message">
             <strong className="sv-toast-title">

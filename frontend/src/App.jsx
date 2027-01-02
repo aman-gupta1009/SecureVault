@@ -29,9 +29,11 @@ async function api(path, body, method = "POST") {
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok || result.success === false) {
-    throw new Error(
+    const error = new Error(
       result.message || `Request failed (${response.status})`
     );
+    error.status = response.status;
+    throw error;
   }
 
   return result;
@@ -421,6 +423,37 @@ function AuthApp()  {
 
     return () => window.clearTimeout(timer);
   }, [resendWait]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+
+    let checking = false;
+
+    const verifySession = async () => {
+      if (checking) return;
+      checking = true;
+
+      try {
+        await api("/auth/me", undefined, "GET");
+      } catch (error) {
+        if (error.status === 401) {
+          setUser(null);
+          setMode("login");
+          setPassword("");
+          setNotice({
+            type: "error",
+            text: "Your session has been revoked. Please sign in again.",
+          });
+        }
+      } finally {
+        checking = false;
+      }
+    };
+
+    const timer = window.setInterval(verifySession, 10000);
+
+    return () => window.clearInterval(timer);
+  }, [user]);
 
   function go(nextMode) {
     setMode(nextMode);
